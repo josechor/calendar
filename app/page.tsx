@@ -1,65 +1,175 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect } from 'react';
+import { CalendarEvent } from '@/app/types/calendar';
+import { getCalendarService } from '@/app/services';
+import Calendar from './components/Calendar';
+import CalendarHeader from './components/CalendarHeader';
+import DayDetail from './components/DayDetail';
+import EventDetailModal from './components/EventDetailModal';
+import EventForm from './components/EventForm';
+import { Plus } from 'lucide-react';
+
+type ModalState = 'none' | 'event-detail' | 'event-form' | 'day-detail';
 
 export default function Home() {
+  const [currentYear, setCurrentYear] = useState(2026);
+  const [currentMonth, setCurrentMonth] = useState(3);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [modalState, setModalState] = useState<ModalState>('none');
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const service = getCalendarService();
+
+  // Inicializar con el día de hoy
+  useEffect(() => {
+    const today = new Date();
+    setCurrentYear(today.getFullYear());
+    setCurrentMonth(today.getMonth() + 1);
+  }, []);
+
+  const handlePrevMonth = () => {
+    if (currentMonth === 1) {
+      setCurrentMonth(12);
+      setCurrentYear(currentYear - 1);
+    } else {
+      setCurrentMonth(currentMonth - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (currentMonth === 12) {
+      setCurrentMonth(1);
+      setCurrentYear(currentYear + 1);
+    } else {
+      setCurrentMonth(currentMonth + 1);
+    }
+  };
+
+  const handleDayClick = (date: string) => {
+    setSelectedDate(date);
+    setModalState('day-detail');
+  };
+
+  const handleEventClick = (event: CalendarEvent) => {
+    setSelectedEvent(event);
+    setModalState('event-detail');
+  };
+
+  const handleCreateEventClick = () => {
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    setSelectedDate(todayStr);
+    setEditingEvent(null);
+    setModalState('event-form');
+  };
+
+  const handleEditEvent = (event: CalendarEvent) => {
+    setEditingEvent(event);
+    setModalState('event-form');
+  };
+
+  const handleDeleteEvent = async (id: string) => {
+    try {
+      await service.deleteEvent(id);
+      setRefreshKey((prev) => prev + 1);
+      setModalState('none');
+    } catch (error) {
+      console.error('Error deleting event:', error);
+    }
+  };
+
+  const handleSaveEvent = async (eventData: Omit<CalendarEvent, 'id'> | CalendarEvent) => {
+    try {
+      if ('id' in eventData) {
+        await service.updateEvent(eventData);
+      } else {
+        await service.createEvent(eventData);
+      }
+      setRefreshKey((prev) => prev + 1);
+      setModalState('none');
+    } catch (error) {
+      console.error('Error saving event:', error);
+    }
+  };
+
+  const handleCloseModal = () => {
+    setModalState('none');
+    setSelectedEvent(null);
+    setEditingEvent(null);
+    setSelectedDate(null);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <div className="w-screen h-screen overflow-hidden bg-[var(--bg)] text-[var(--text)]" style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
+      <div className="relative w-full h-full flex flex-col">
+        {/* Header */}
+        <div className="flex-shrink-0 px-4 pt-4 pb-2">
+          <div className="mb-2">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[var(--text-3)] mb-3">
+              Tu agenda compartida
+            </p>
+            <CalendarHeader
+              year={currentYear}
+              month={currentMonth}
+              onPrevMonth={handlePrevMonth}
+              onNextMonth={handleNextMonth}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          </div>
         </div>
-      </main>
+
+        {/* Calendar Grid */}
+        <div className="flex-1 overflow-y-auto px-2 pb-32">
+          <Calendar
+            key={refreshKey}
+            year={currentYear}
+            month={currentMonth}
+            onDayClick={handleDayClick}
+          />
+        </div>
+      </div>
+
+      {/* FAB Button */}
+      {modalState === 'none' && (
+        <button
+          onClick={handleCreateEventClick}
+          className="fab"
+          aria-label="Crear nuevo evento"
+        >
+          <Plus size={24} color="#fff" />
+        </button>
+      )}
+
+      {/* Modals */}
+      {modalState === 'day-detail' && selectedDate && (
+        <DayDetail
+          date={selectedDate}
+          onClose={handleCloseModal}
+          onEventClick={handleEventClick}
+          onCreateEvent={handleCreateEventClick}
+        />
+      )}
+
+      {modalState === 'event-detail' && selectedEvent && (
+        <EventDetailModal
+          event={selectedEvent}
+          onClose={handleCloseModal}
+          onEdit={handleEditEvent}
+          onDelete={handleDeleteEvent}
+        />
+      )}
+
+      {modalState === 'event-form' && selectedDate && (
+        <EventForm
+          initialEvent={editingEvent || undefined}
+          defaultDate={editingEvent?.date || selectedDate}
+          onSubmit={handleSaveEvent}
+          onCancel={handleCloseModal}
+          isEditing={!!editingEvent}
+        />
+      )}
     </div>
   );
 }
